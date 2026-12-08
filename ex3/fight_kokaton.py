@@ -194,6 +194,37 @@ class Explosion:
             screen.blit(self.imgs[self.life // 2 % 2], self.rct)
 
 
+class Shield:
+    """
+    こうかとんを守る防御壁に関するクラス
+    """
+    def __init__(self, bird: "Bird", life: int = 200):
+        """
+        防御壁Surfaceを生成する
+        引数1 bird：防御壁を展開するこうかとん（Birdインスタンス）
+        引数2 life：防御壁の発動時間
+        """
+        self.life = life
+        vx, vy = bird.dire
+        angle = math.degrees(math.atan2(-vy, vx))
+        base_img = pg.Surface((20, bird.rct.height * 2))
+        pg.draw.rect(base_img, (0, 0, 255), (0, 0, 20, bird.rct.height * 2))
+        base_img.set_colorkey((0, 0, 0))
+        self.img = pg.transform.rotozoom(base_img, angle, 1.0)
+        self.rct = self.img.get_rect()
+        self.rct.centerx = bird.rct.centerx + bird.rct.width * vx // 5
+        self.rct.centery = bird.rct.centery + bird.rct.height * vy // 5
+
+    def update(self, screen: pg.Surface):
+        """
+        防御壁の残り時間を減算し，画面に転送する
+        引数 screen：画面Surface
+        """
+        self.life -= 1
+        if self.life > 0:
+            screen.blit(self.img, self.rct)
+
+
 def main():
     pg.display.set_caption("たたかえ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))    
@@ -202,6 +233,7 @@ def main():
     bombs = [Bomb((255, 0, 0), 10) for _ in range(NUM_OF_BOMBS)]
     beams = []  # Beamクラスのインスタンスを複数扱うためのリスト
     exps = []  # Explosionクラスのインスタンスを複数扱うためのリスト
+    shield = None  # 防御壁インスタンス
     score = Score()
     clock = pg.time.Clock()
     tmr = 0
@@ -211,7 +243,10 @@ def main():
                 return
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
                 # スペースキー押下でBeamクラスのインスタンス生成し，リストにappend
-                beams.append(Beam(bird))            
+                beams.append(Beam(bird))
+            if event.type == pg.KEYDOWN and event.key == pg.K_s and shield is None:
+                # sキー押下で防御壁を展開する
+                shield = Shield(bird)
         screen.blit(bg_img, [0, 0])
         
         for bomb in bombs:
@@ -226,6 +261,12 @@ def main():
                 return
 
         for i, bomb in enumerate(bombs):
+            if shield is not None and shield.rct.colliderect(bomb.rct):
+                # 防御壁と爆弾が衝突したら爆弾を消滅させる
+                bombs[i] = None
+                exps.append(Explosion(bomb))
+                score.value += 1
+                continue
             for j, beam in enumerate(beams):
                 if beam is not None:
                     if beam.rct.colliderect(bomb.rct):
@@ -240,6 +281,10 @@ def main():
 
         key_lst = pg.key.get_pressed()
         bird.update(key_lst, screen)
+        if shield is not None:
+            shield.update(screen)
+            if shield.life <= 0:
+                shield = None
         for beam in beams:
             beam.update(screen)   
         for bomb in bombs:
