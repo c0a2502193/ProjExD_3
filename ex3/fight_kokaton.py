@@ -276,6 +276,7 @@ def main():
                         exps.append(Explosion(bomb))
                         bird.change_img(6, screen)
                         score.value += 1
+                        break
         bombs = [bomb for bomb in bombs if bomb is not None]
         beams = [beam for beam in beams if beam is not None and check_bound(beam.rct) == (True, True)]
 
